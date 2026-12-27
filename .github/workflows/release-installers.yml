@@ -1,0 +1,134 @@
+name: Build & Publish Digino Installers (APK, EXE, DMG)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release Tag (e.g. v1.0.0)"
+        required: false
+        default: "v1.0.0"
+      server_url:
+        description: "Digino Server URL (Vercel or your custom domain/VPS)"
+        required: false
+        default: "https://digino-messenger.vercel.app"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    name: Build Digino Android (.apk)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Setup Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Generate Release Signing Keystore
+        working-directory: apps/android/app
+        run: |
+          keytool -genkey -v -keystore release.jks -storetype PKCS12 \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -alias digino -storepass digino2026 -keypass digino2026 \
+            -dname "CN=Digino, OU=Messenger, O=Digino, L=Tehran, C=IR"
+      - name: Build Signed Digino APK
+        working-directory: apps/android
+        env:
+          DIGINO_SERVER_URL: ${{ github.event.inputs.server_url || 'https://digino-messenger.vercel.app' }}
+        run: gradle assembleRelease --no-daemon
+      - name: Rename APK Artifact
+        run: |
+          mkdir -p release-assets
+          cp apps/android/app/build/outputs/apk/release/app-release.apk release-assets/Digino-Android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digino-android-apk
+          path: release-assets/Digino-Android.apk
+
+  build-windows-exe:
+    name: Build Digino Windows (.exe)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Set Server URL
+        working-directory: apps/desktop
+        shell: pwsh
+        run: |
+          $url = "${{ github.event.inputs.server_url }}"
+          if (-not $url) { $url = "https://digino-messenger.vercel.app" }
+          @{ serverUrl = $url } | ConvertTo-Json | Set-Content -Path server-config.json -Encoding UTF8
+      - name: Install Dependencies & Build Windows EXE
+        working-directory: apps/desktop
+        run: |
+          npm install --no-audit --no-fund
+          npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digino-windows-exe
+          path: |
+            apps/desktop/dist/Digino-Windows-Setup.exe
+            apps/desktop/dist/Digino-Windows-Portable.exe
+
+  build-macos-dmg:
+    name: Build Digino macOS (.dmg)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Set Server URL
+        working-directory: apps/desktop
+        run: |
+          URL="${{ github.event.inputs.server_url || 'https://digino-messenger.vercel.app' }}"
+          printf '{"serverUrl":"%s"}\n' "$URL" > server-config.json
+      - name: Install Dependencies & Build macOS DMG
+        working-directory: apps/desktop
+        run: |
+          npm install --no-audit --no-fund
+          npm run dist:mac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digino-macos-dmg
+          path: apps/desktop/dist/*.dmg
+
+  publish-github-release:
+    name: Publish GitHub Release
+    needs: [build-android-apk, build-windows-exe, build-macos-dmg]
+    if: always() && (needs.build-android-apk.result == 'success' || needs.build-windows-exe.result == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: all-artifacts
+      - name: Collect Release Files
+        run: |
+          mkdir -p release-files
+          find all-artifacts -type f \( -name "*.apk" -o -name "*.exe" -o -name "*.dmg" \) -exec cp {} release-files/ \;
+          ls -lh release-files/
+      - name: Publish to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          name: "Digino Messenger ${{ github.event.inputs.release_tag || github.ref_name }}"
+          body: |
+            ## Digino Messenger — فایل‌های نصبی رسمی
+
+            - **Android**: `Digino-Android.apk` (نسخه امضاشده با پشتیبانی از ضبط صوت، آپلود رمزنگاری‌شده CyDrive و تم Obsidian)
+            - **Windows**: `Digino-Windows-Setup.exe` (نصب‌کننده کامل) و `Digino-Windows-Portable.exe` (اجرای مستقیم بدون نصب)
+            - **macOS**: `Digino-macOS-arm64.dmg` / `Digino-macOS-x64.dmg`
+
+            متصل به سرور: `${{ github.event.inputs.server_url || 'https://digino-messenger.vercel.app' }}`
+          files: release-files/*

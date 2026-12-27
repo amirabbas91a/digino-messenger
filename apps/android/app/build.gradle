@@ -1,0 +1,52 @@
+plugins {
+    id 'com.android.application'
+}
+
+def diginoServerUrl = System.getenv("DIGINO_SERVER_URL") ?: "https://digino-messenger.vercel.app"
+
+android {
+    namespace 'app.digino.messenger'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "app.digino.messenger"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+        buildConfigField "String", "DIGINO_SERVER_URL", "\"${diginoServerUrl}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        release {
+            def ksPath = System.getenv("DIGINO_KEYSTORE_PATH") ?: "release.jks"
+            storeFile file(ksPath)
+            storePassword System.getenv("DIGINO_KEYSTORE_PASS") ?: "digino2026"
+            keyAlias System.getenv("DIGINO_KEY_ALIAS") ?: "digino"
+            keyPassword System.getenv("DIGINO_KEY_PASS") ?: "digino2026"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            applicationIdSuffix ".debug"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+}
