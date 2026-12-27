@@ -1,16 +1,22 @@
 import { NextResponse } from "next/server";
 import { getSessionFromCookies } from "@/lib/auth";
-import { createStory, getActiveUser, listStories } from "@/lib/store";
+import { createRealStory, listActiveStories } from "@/lib/store";
 
 export async function GET() {
-  const stories = await listStories();
+  const session = await getSessionFromCookies();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const stories = await listActiveStories();
   return NextResponse.json({ stories });
 }
 
 export async function POST(req: Request) {
   try {
     const session = await getSessionFromCookies();
-    const user = await getActiveUser(session?.userId);
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const body = (await req.json()) as {
       caption?: string;
       gradient?: string;
@@ -20,13 +26,7 @@ export async function POST(req: Request) {
     if (!body.caption?.trim()) {
       return NextResponse.json({ error: "متن استوری الزامی است" }, { status: 400 });
     }
-    const story = await createStory({
-      authorId: user.id,
-      authorName: user.displayName,
-      authorHandle: `@${user.username}`,
-      authorColor: user.avatarColor,
-      authorInitials: user.avatarInitials,
-      authorPremium: user.isPremium,
+    const story = await createRealStory(session.userId, {
       caption: body.caption.trim(),
       gradient:
         body.gradient ||

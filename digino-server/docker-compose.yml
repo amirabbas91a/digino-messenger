@@ -5,54 +5,50 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: digino
-      POSTGRES_PASSWORD: ${DIGINO_DB_PASSWORD:-digino_obsidian_change_me}
+      POSTGRES_PASSWORD: ${DIGINO_DB_PASSWORD:?Run ./scripts/generate-keys.sh first}
       POSTGRES_DB: digino
     ports:
-      - "5432:5432"
+      - "${DIGINO_PG_PORT:-5432}:5432"
     volumes:
       - digino_pg_data:/var/lib/postgresql/data
       - ../src/lib/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U digino -d digino"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
 
   redis:
     image: redis:7-alpine
     container_name: digino-redis
     restart: unless-stopped
-    ports:
-      - "6379:6379"
+    command: redis-server --appendonly yes
     volumes:
       - digino_redis_data:/data
 
-  # Open-source MTProto v2 Server (Teamgram) compatible with Digino Android, macOS & Windows (Unigram)
-  teamgram-mtproto:
-    image: teamgram/teamgram-server:latest
-    container_name: digino-mtproto
+  digino-app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: digino-app
     restart: unless-stopped
     depends_on:
-      - redis
-      - postgres
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
     ports:
-      - "443:10443"
-      - "10443:10443"
-    volumes:
-      - ./keys:/app/keys:ro
+      - "${DIGINO_PORT:-3000}:3000"
     environment:
-      DIGINO_DC_ID: "2"
-      DIGINO_HOST: ${DIGINO_MTPROTO_HOST:-mtproto.digino.app}
-
-  # Optional CyDrive Unlimited Storage Sidecar (based on thecynetx/CyDrive)
-  cydrive-bridge:
-    image: python:3.12-slim
-    container_name: digino-cydrive-bridge
-    restart: unless-stopped
-    working_dir: /app
-    command: >
-      sh -c "pip install --no-cache-dir telethon cryptography aiohttp &&
-      python -c 'print(\"Digino CyDrive Unlimited Bridge Ready — configure CYDRIVE_BOT_TOKEN & CYDRIVE_STORAGE_CHAT_ID\")' &&
-      sleep infinity"
-    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://digino:${DIGINO_DB_PASSWORD}@postgres:5432/digino?sslmode=disable
+      DIGINO_SESSION_SECRET: ${DIGINO_SESSION_SECRET}
       CYDRIVE_BOT_TOKEN: ${CYDRIVE_BOT_TOKEN:-}
       CYDRIVE_STORAGE_CHAT_ID: ${CYDRIVE_STORAGE_CHAT_ID:-}
       CYDRIVE_AES_PASSPHRASE: ${CYDRIVE_AES_PASSPHRASE:-digino-cydrive-zero-knowledge}
+      NEXT_PUBLIC_MTPROTO_HOST: ${DIGINO_MTPROTO_HOST:-mtproto.digino.app}
+      NEXT_PUBLIC_MTPROTO_PORT: ${DIGINO_MTPROTO_PORT:-443}
+      NEXT_PUBLIC_CUSTOM_DOMAIN: ${DIGINO_CUSTOM_DOMAIN:-digino.app}
 
 volumes:
   digino_pg_data:

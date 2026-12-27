@@ -1,26 +1,25 @@
 # Digino Messenger — پیام‌رسان اختصاصی دیجی‌نو
 
-اکوسیستم کامل پیام‌رسان لوکس **Digino** در پالت **Obsidian Black + Electric Violet-Blue** با پک ۱۰ لوگوی اختصاصی ساخته‌شده با **Nano Banana**:
+پیام‌رسان چندکاربره واقعی و اختصاصی **Digino** در تم **Obsidian Black + Electric Violet-Blue** با دیتابیس **PostgreSQL**، ثبت‌نام فوری **بدون کد تایید**، موتور ذخیره‌سازی رمزنگاری‌شده **CyDrive (`AES-256-GCM`)** و کلاینت‌های بومی ریبرندشده‌ی **Android**، **macOS** و **Windows (Unigram)**.
 
-## اجزای اکوسیستم Digino
-1. **Digino Web / PWA (`digino-messenger`)** — اپلیکیشن فول‌استک Next.js 15 قابل دیپلوی مستقیم روی **Vercel** با دامنه اختصاصی، دیتابیس **PostgreSQL** و موتور ذخیره‌سازی نامحدود رمزنگاری‌شده **CyDrive (`AES-256-GCM`)**.
-2. **Digino Self-Hosted Server Kit (`digino-server/`)** — پکیج آماده Docker Compose شامل سرور MTProto متن‌باز **Teamgram**، دیتابیس PostgreSQL، Redis و هسته پایتون **CyDrive** برای راه‌اندازی سرور اختصاصی شما.
-3. **Digino Android (`digino-android`)** — کلون و ریبرند سورس رسمی `Telegram-Android` با پچ سرور اختصاصی در `ConnectionsManager.cpp`، تم `digino_obsidian.attheme`، آیکون‌های Nano Banana و بیلد GitHub Actions.
-4. **Digino macOS (`digino-macos`)** — کلون و ریبرند سورس رسمی `telegram-macos` (Swift) با تم `nightAccentPalette` ابسیدین بنفش‌آبی، رشته‌های UTF-16 ریبرندشده، آیکون‌های Nano Banana و تنظیم سرور اختصاصی.
-5. **Digino Windows (`digino-windows`)** — کلون و ریبرند سورس رسمی `Unigram` با مانیفست و ۲۸ زبان ریبرندشده (از جمله فارسی)، ۷۰ لوگوی جایگزین‌شده، تم `DiginoObsidian.unigram-theme` و تنظیم سرور اختصاصی.
+## امکانات واقعی نسخه تولید
+- **ثبت‌نام و ورود فوری بدون کد تایید پیامکی یا ایمیل** (نام نمایشی + `@username` + رمز عبور با هش `scrypt` و سشن امن `HMAC-SHA256`).
+- **گفتگوی زنده چندکاربره**: جستجوی واقعی کاربران با `@username`، چت خصوصی، گفتگوی محرمانه E2EE، ساخت گروه و کانال عمومی/خصوصی، افزودن عضو، نمایش وضعیت آنلاین و «در حال نوشتن...»، پاسخ، ویرایش، حذف، سنجاق، واکنش و نظرسنجی.
+- **ضبط صوت واقعی با میکروفن (`MediaRecorder`)** و ارسال تصویر/فایل با رمزنگاری **AES-256-GCM** از طریق موتور **CyDrive**.
+- **Digi Premium**: حالت روح واقعی (`Ghost Mode` — بدون ارسال تیک خوانده‌شدن و وضعیت تایپ)، نشان پروفایل، آیکون‌های اختصاصی ساخته‌شده با Nano Banana و ۴ تم رنگی.
 
-## امکانات اختصاصی با برند Digi
-- **Digi Premium**: حالت روح (Ghost Mode)، تبدیل صوت به متن، ترجمه هوشمند، آیکون‌های اختصاصی Nano Banana، استوری ۴۸ ساعته، آپلود ۴GB+ با CyDrive.
-- **Digi Stars & Digi Gifts**: کیف‌پول ستاره، هدایای کلکسیونی کریستالی، واکنش‌های ستاره‌ای.
-- **Digi Cloud (CyDrive)**: فایل‌سیستم درختی، هش SHA-256، رمزنگاری Zero-Knowledge AES-256-GCM و پل ذخیره‌سازی نامحدود روی کانال خصوصی تلگرام.
-- **Digi Stories، Digi Secret (E2EE)، Digi Channels & Digi Boost، Digi Calls، Digi Bots**.
-
-## متغیرهای محیطی در Vercel
-```env
-DATABASE_URL=postgres://...
-DIGINO_SESSION_SECRET=random-secret-key
-CYDRIVE_BOT_TOKEN=123456:ABC...
-CYDRIVE_STORAGE_CHAT_ID=-100...
-NEXT_PUBLIC_MTPROTO_HOST=mtproto.digino.app
-NEXT_PUBLIC_MTPROTO_PORT=443
+## راه‌اندازی یک‌خطی روی سرور شخصی (VPS)
+```bash
+git clone https://github.com/amirabbas91a/digino-messenger && cd digino-messenger/digino-server && ./scripts/generate-keys.sh && docker compose up -d
 ```
+پس از اتمام بیلد، پیام‌رسان به‌همراه PostgreSQL 16 و Redis 7 روی پورت `3000` آماده است.
+
+برای راه‌اندازی اختیاری سرور بومی MTProto (Teamgram) مخصوص کلاینت‌های Android / macOS / Windows روی VPS با رم ۴ گیگابایت به بالا:
+```bash
+./scripts/setup-teamgram.sh
+```
+
+## ریپازیتوری‌های کلاینت بومی
+- Android: https://github.com/amirabbas91a/digino-android
+- macOS: https://github.com/amirabbas91a/digino-macos
+- Windows (Unigram): https://github.com/amirabbas91a/digino-windows

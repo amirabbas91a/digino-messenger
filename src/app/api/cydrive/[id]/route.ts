@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getSessionFromCookies } from "@/lib/auth";
 import {
   decryptCyDriveBuffer,
   downloadFromCyDriveTelegram,
@@ -9,6 +10,10 @@ export async function GET(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const session = await getSessionFromCookies();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const { id } = await context.params;
   const node = await getCyDriveNodeWithData(id);
   if (!node || node.isFolder) {
@@ -26,10 +31,7 @@ export async function GET(
     encryptedOrRaw = Buffer.from(node.inlineDataBase64, "base64");
   }
   if (!encryptedOrRaw) {
-    encryptedOrRaw = Buffer.from(
-      `Digino CyDrive Metadata Stub\nFile: ${node.name}\nSHA-256: ${node.sha256}\nEncrypted: ${node.encrypted}\nProvider: ${node.storageProvider}\n`,
-      "utf8"
-    );
+    return NextResponse.json({ error: "File payload unavailable" }, { status: 404 });
   }
 
   let output = encryptedOrRaw;
@@ -49,8 +51,7 @@ export async function GET(
     headers: {
       "Content-Type": node.mimeType || "application/octet-stream",
       "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(node.name)}`,
-      "X-CyDrive-SHA256": node.sha256,
-      "X-CyDrive-Encrypted": String(node.encrypted),
+      "Cache-Control": "private, max-age=3600",
     },
   });
 }

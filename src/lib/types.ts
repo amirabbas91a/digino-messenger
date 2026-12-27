@@ -1,8 +1,12 @@
 export type Lang = "fa" | "en";
 
-export type ThemeId = "obsidian-violet" | "amoled-void" | "sapphire-midnight" | "amethyst-mist";
+export type ThemeId =
+  | "obsidian-violet"
+  | "amoled-void"
+  | "sapphire-midnight"
+  | "amethyst-mist";
 
-export type ChatKind = "saved" | "dm" | "group" | "channel" | "secret" | "bot";
+export type ChatKind = "saved" | "dm" | "group" | "channel" | "secret";
 
 export type MessageKind =
   | "text"
@@ -10,8 +14,6 @@ export type MessageKind =
   | "file"
   | "image"
   | "poll"
-  | "gift"
-  | "sticker"
   | "system";
 
 export interface DigiUser {
@@ -19,55 +21,40 @@ export interface DigiUser {
   username: string;
   displayName: string;
   bio: string;
-  phone?: string;
   avatarColor: string;
   avatarInitials: string;
-  avatarUrl?: string;
   isPremium: boolean;
   premiumEmoji: string;
-  profileAccent: string;
-  starsBalance: number;
   ghostMode: boolean;
   customAppIcon: "obsidian" | "premium" | "stars" | "cloud";
   online: boolean;
-  lastSeen: string;
+  lastSeenAt: string;
   createdAt: string;
 }
 
 export interface MessageReaction {
   emoji: string;
+  userIds: string[];
   count: number;
   reactedByMe?: boolean;
-  isStarReaction?: boolean;
 }
 
 export interface PollOption {
   id: string;
   text: string;
+  voterIds: string[];
   votes: number;
   votedByMe?: boolean;
 }
 
 export interface MessageFileMeta {
-  nodeId?: string;
+  nodeId: string;
   fileName: string;
   fileSize: number;
   mimeType: string;
   encrypted: boolean;
-  sha256?: string;
-  storageProvider: "cydrive-telegram" | "postgres-vault" | "edge-cache";
-  previewUrl?: string;
-  downloadUrl?: string;
-}
-
-export interface MessageGiftMeta {
-  giftId: string;
-  title: string;
-  starsCost: number;
-  icon: string;
-  note: string;
-  rarity: "Legendary" | "Obsidian" | "Mythic" | "Cosmic";
-  senderName: string;
+  sha256: string;
+  storageProvider: "cydrive-telegram" | "postgres-vault";
 }
 
 export interface DigiMessage {
@@ -75,14 +62,13 @@ export interface DigiMessage {
   chatId: string;
   senderId: string;
   senderName: string;
+  senderUsername: string;
   senderPremium?: boolean;
   senderEmoji?: string;
   kind: MessageKind;
   text: string;
-  translatedText?: string;
   spoiler?: boolean;
   silent?: boolean;
-  scheduledFor?: string;
   selfDestructSec?: number;
   replyToId?: string;
   replyPreview?: {
@@ -92,19 +78,15 @@ export interface DigiMessage {
   forwardedFrom?: string;
   reactions: MessageReaction[];
   voiceDurationSec?: number;
-  voiceWaveform?: number[];
-  voiceTranscript?: string;
+  voiceNodeId?: string;
   fileMeta?: MessageFileMeta;
   poll?: {
     question: string;
     options: PollOption[];
     totalVotes: number;
   };
-  gift?: MessageGiftMeta;
-  views?: number;
   edited?: boolean;
   pinned?: boolean;
-  status: "sent" | "delivered" | "read";
   createdAt: string;
 }
 
@@ -114,26 +96,26 @@ export interface DigiChat {
   title: string;
   handle: string;
   description: string;
+  ownerId: string;
+  peerUserId?: string;
   avatarColor: string;
   avatarInitials: string;
-  avatarBadge?: string;
-  verified?: boolean;
+  isPublic?: boolean;
   isPremium?: boolean;
   premiumEmoji?: string;
   online?: boolean;
-  membersCount?: number;
-  boostLevel?: number;
-  boostProgress?: number;
+  lastSeenAt?: string;
+  membersCount: number;
+  role: "owner" | "admin" | "member";
   unreadCount: number;
-  pinned?: boolean;
-  muted?: boolean;
-  folderIds: string[];
+  pinned: boolean;
+  muted: boolean;
   selfDestructSec?: number;
   e2eeFingerprint?: string;
   pinnedMessageId?: string;
   lastMessageText: string;
   lastMessageAt: string;
-  typingUser?: string;
+  typingUsers?: string[];
 }
 
 export interface DigiStory {
@@ -147,10 +129,7 @@ export interface DigiStory {
   caption: string;
   gradient: string;
   mediaEmoji?: string;
-  imageUrl?: string;
   views: number;
-  liked?: boolean;
-  viewed?: boolean;
   expiresHours: number;
   createdAt: string;
 }
@@ -159,12 +138,12 @@ export interface DigiFolder {
   id: string;
   nameFa: string;
   nameEn: string;
-  icon: "all" | "dm" | "group" | "channel" | "secret" | "bot" | "unread" | "custom";
-  unreadCount?: number;
+  icon: "all" | "dm" | "group" | "channel" | "secret";
 }
 
 export interface CyDriveNode {
   id: string;
+  ownerId: string;
   parentId: string | null;
   name: string;
   isFolder: boolean;
@@ -173,32 +152,20 @@ export interface CyDriveNode {
   sha256: string;
   encrypted: boolean;
   chunksCount: number;
-  storageProvider: "cydrive-telegram" | "postgres-vault" | "edge-cache";
+  storageProvider: "cydrive-telegram" | "postgres-vault";
   tgMessageId?: string;
   tgFileId?: string;
   inlineDataBase64?: string;
   createdAt: string;
 }
 
-export interface StarTransaction {
-  id: string;
-  title: string;
-  amount: number;
-  kind: "credit" | "gift" | "boost" | "premium" | "reaction";
-  createdAt: string;
-}
-
 export interface ServerDiagnostics {
-  databaseMode: "postgresql" | "instant-demo";
   databaseConnected: boolean;
-  cydriveMode: "telegram-mtproto-bridge" | "hybrid-vault";
-  cydriveConfigured: boolean;
+  cydriveBridgeActive: boolean;
   mtprotoHost: string;
   mtprotoPort: number;
   customDomain: string;
   totalUsers: number;
-  totalMessages: number;
   totalCyDriveFiles: number;
   totalCyDriveBytes: number;
-  appVersion: string;
 }

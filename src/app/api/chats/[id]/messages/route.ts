@@ -1,21 +1,27 @@
 import { NextResponse } from "next/server";
 import { getSessionFromCookies } from "@/lib/auth";
 import {
-  addMessage,
-  editOrDeleteMessage,
-  getActiveUser,
-  listMessages,
-  reactToMessage,
-  votePoll,
+  getUserById,
+  listChatMessages,
+  markChatRead,
+  modifyMessage,
+  sendMessage,
+  toggleReaction,
+  voteInPoll,
 } from "@/lib/store";
-import type { MessageFileMeta, MessageGiftMeta, MessageKind } from "@/lib/types";
+import type { MessageFileMeta, MessageKind } from "@/lib/types";
 
 export async function GET(
   _req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const session = await getSessionFromCookies();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const { id } = await context.params;
-  const messages = await listMessages(id);
+  await markChatRead(id, session.userId);
+  const messages = await listChatMessages(id, session.userId);
   return NextResponse.json({ messages });
 }
 
@@ -24,9 +30,16 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await context.params;
     const session = await getSessionFromCookies();
-    const user = await getActiveUser(session?.userId);
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const sender = await getUserById(session.userId);
+    if (!sender) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { id } = await context.params;
     const body = (await req.json()) as {
       kind?: MessageKind;
       text?: string;
@@ -37,47 +50,15 @@ export async function POST(
       replyPreview?: { senderName: string; text: string };
       forwardedFrom?: string;
       voiceDurationSec?: number;
-      voiceWaveform?: number[];
-      voiceTranscript?: string;
+      voiceNodeId?: string;
       fileMeta?: MessageFileMeta;
       poll?: { question: string; options: string[] };
-      gift?: MessageGiftMeta;
     };
 
-    const pollPayload = body.poll
-      ? {
-          question: body.poll.question,
-          totalVotes: 0,
-          options: body.poll.options.map((t, i) => ({
-            id: `opt_${Date.now()}_${i}`,
-            text: t,
-            votes: 0,
-          })),
-        }
-      : undefined;
-
-    const result = await addMessage({
-      chatId: id,
-      senderId: user.id,
-      senderName: user.displayName,
-      senderPremium: user.isPremium,
-      senderEmoji: user.premiumEmoji,
-      kind: body.kind || "text",
-      text: body.text || "",
-      spoiler: body.spoiler,
-      silent: body.silent,
-      selfDestructSec: body.selfDestructSec,
-      replyToId: body.replyToId,
-      replyPreview: body.replyPreview,
-      forwardedFrom: body.forwardedFrom,
-      voiceDurationSec: body.voiceDurationSec,
-      voiceWaveform: body.voiceWaveform,
-      voiceTranscript: body.voiceTranscript,
-      fileMeta: body.fileMeta,
-      poll: pollPayload,
-      gift: body.gift,
-    });
-
+    const result = await sendMessage(id, sender, body);
+    if (result.error) {
+      return NextResponse.json({ error: result.error }, { status: 403 });
+    }
     return NextResponse.json(result, { status: 201 });
   } catch (err) {
     return NextResponse.json(
@@ -92,35 +73,41 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const session = await getSessionFromCookies();
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const { id } = await context.params;
     const body = (await req.json()) as {
       action: "react" | "vote" | "edit" | "delete" | "pin";
       messageId: string;
       emoji?: string;
-      isStarReaction?: boolean;
       optionId?: string;
       newText?: string;
     };
 
     if (body.action === "react" && body.emoji) {
-      const updated = await reactToMessage(
+      await toggleReaction(id, body.messageId, session.userId, body.emoji);
+    } else if (body.action === "vote" && body.optionId) {
+      await voteInPoll(id, body.messageId, session.userId, body.optionId);
+    } else if (
+      body.action === "edit" ||
+      body.action === "delete" ||
+      body.action === "pin"
+    ) {
+      await modifyMessage(
         id,
         body.messageId,
-        body.emoji,
-        Boolean(body.isStarReaction)
+        session.userId,
+        body.action,
+        body.newText
       );
-      return NextResponse.json({ message: updated });
+    } else {
+      return NextResponse.json({ error: "Invalid action" }, { status: 400 });
     }
-    if (body.action === "vote" && body.optionId) {
-      const updated = await votePoll(id, body.messageId, body.optionId);
-      return NextResponse.json({ message: updated });
-    }
-    if (body.action === "edit" || body.action === "delete" || body.action === "pin") {
-      await editOrDeleteMessage(id, body.messageId, body.action, body.newText);
-      const messages = await listMessages(id);
-      return NextResponse.json({ ok: true, messages });
-    }
-    return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+
+    const messages = await listChatMessages(id, session.userId);
+    return NextResponse.json({ ok: true, messages });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Update failed" },

@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
+import { getSessionFromCookies } from "@/lib/auth";
 import {
   computeSha256,
   encryptCyDriveBuffer,
@@ -7,21 +8,28 @@ import {
 } from "@/lib/cydrive";
 import {
   deleteCyDriveNode,
-  listCyDriveNodes,
+  listUserCyDriveNodes,
   saveCyDriveNode,
 } from "@/lib/store";
 import type { CyDriveNode } from "@/lib/types";
 
 export async function GET() {
-  const nodes = await listCyDriveNodes();
+  const session = await getSessionFromCookies();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const nodes = await listUserCyDriveNodes(session.userId);
   return NextResponse.json({ nodes });
 }
 
 export async function POST(req: Request) {
   try {
+    const session = await getSessionFromCookies();
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const contentType = req.headers.get("content-type") || "";
 
-    // Folder creation via JSON
     if (contentType.includes("application/json")) {
       const body = (await req.json()) as {
         name?: string;
@@ -32,7 +40,8 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "نام پوشه الزامی است" }, { status: 400 });
       }
       const folder: CyDriveNode = {
-        id: `folder_${crypto.randomUUID().slice(0, 8)}`,
+        id: `fld_${crypto.randomUUID().replace(/-/g, "").slice(0, 10)}`,
+        ownerId: session.userId,
         parentId: body.parentId || null,
         name: body.name.trim(),
         isFolder: true,
@@ -41,14 +50,13 @@ export async function POST(req: Request) {
         sha256: "",
         encrypted: Boolean(body.encrypted ?? true),
         chunksCount: 0,
-        storageProvider: "cydrive-telegram",
+        storageProvider: "postgres-vault",
         createdAt: new Date().toISOString(),
       };
       await saveCyDriveNode(folder);
       return NextResponse.json({ node: folder }, { status: 201 });
     }
 
-    // Multipart file upload with CyDrive AES-256-GCM + SHA-256 + Telegram Bridge
     const formData = await req.formData();
     const file = formData.get("file");
     if (!(file instanceof File)) {
@@ -72,19 +80,19 @@ export async function POST(req: Request) {
     const tgResult = await uploadToCyDriveTelegram(
       encryptFlag ? `${file.name}.cydv` : file.name,
       payloadBuffer,
-      `Digino CyDrive | ${file.name} | SHA256:${sha256.slice(0, 12)} | AES256:${encryptFlag}`,
+      `Digino CyDrive | ${file.name} | SHA256:${sha256.slice(0, 12)}`,
       botToken,
       chatId
     );
 
-    // Keep inline base64 for files <= 4MB when Telegram bridge isn't attached so preview & download always work immediately
-    const inlineDataBase64 =
-      !tgResult.uploaded && payloadBuffer.length <= 4 * 1024 * 1024
-        ? payloadBuffer.toString("base64")
-        : undefined;
+    // Store encrypted payload in PostgreSQL if Telegram bridge isn't configured (up to 8MB per file)
+    const inlineDataBase64 = !tgResult.uploaded
+      ? payloadBuffer.toString("base64")
+      : undefined;
 
     const node: CyDriveNode = {
-      id: `node_${crypto.randomUUID().slice(0, 8)}`,
+      id: `file_${crypto.randomUUID().replace(/-/g, "").slice(0, 10)}`,
+      ownerId: session.userId,
       parentId: parentId || null,
       name: file.name,
       isFolder: false,
@@ -93,11 +101,7 @@ export async function POST(req: Request) {
       sha256,
       encrypted: encryptFlag,
       chunksCount: Math.max(1, Math.ceil(rawBuffer.length / (18 * 1024 * 1024))),
-      storageProvider: tgResult.uploaded
-        ? "cydrive-telegram"
-        : inlineDataBase64
-        ? "postgres-vault"
-        : "edge-cache",
+      storageProvider: tgResult.uploaded ? "cydrive-telegram" : "postgres-vault",
       tgMessageId: tgResult.tgMessageId,
       tgFileId: tgResult.tgFileId,
       inlineDataBase64,
@@ -109,11 +113,7 @@ export async function POST(req: Request) {
     void _omit;
 
     return NextResponse.json(
-      {
-        node: publicNode,
-        telegramUploaded: tgResult.uploaded,
-        telegramNote: tgResult.error || null,
-      },
+      { node: publicNode, telegramUploaded: tgResult.uploaded },
       { status: 201 }
     );
   } catch (err) {
@@ -125,11 +125,13 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
+  const session = await getSessionFromCookies();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const { searchParams } = new URL(req.url);
   const id = searchParams.get("id");
-  if (!id) {
-    return NextResponse.json({ error: "Missing id" }, { status: 400 });
-  }
-  await deleteCyDriveNode(id);
+  if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
+  await deleteCyDriveNode(id, session.userId);
   return NextResponse.json({ ok: true });
 }

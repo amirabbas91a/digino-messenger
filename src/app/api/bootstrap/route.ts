@@ -1,39 +1,61 @@
 import { NextResponse } from "next/server";
 import { getSessionFromCookies } from "@/lib/auth";
 import {
-  getActiveUser,
   getServerDiagnostics,
-  listChats,
-  listCyDriveNodes,
-  listStarTransactions,
-  listStories,
+  getUserById,
+  listActiveStories,
+  listUserChats,
+  listUserCyDriveNodes,
+  touchUserPresence,
 } from "@/lib/store";
 
 export async function GET() {
   try {
     const session = await getSessionFromCookies();
-    const user = await getActiveUser(session?.userId);
-    const [chats, stories, cydriveNodes, transactions, diagnostics] =
-      await Promise.all([
-        listChats(),
-        listStories(),
-        listCyDriveNodes(),
-        listStarTransactions(user.id),
-        getServerDiagnostics(),
-      ]);
+    if (!session) {
+      const diagnostics = await getServerDiagnostics();
+      return NextResponse.json({
+        authenticated: false,
+        user: null,
+        chats: [],
+        stories: [],
+        cydriveNodes: [],
+        diagnostics,
+      });
+    }
+
+    const user = await getUserById(session.userId);
+    if (!user) {
+      const diagnostics = await getServerDiagnostics();
+      return NextResponse.json({
+        authenticated: false,
+        user: null,
+        chats: [],
+        stories: [],
+        cydriveNodes: [],
+        diagnostics,
+      });
+    }
+
+    await touchUserPresence(user.id);
+    const [chats, stories, cydriveNodes, diagnostics] = await Promise.all([
+      listUserChats(user.id),
+      listActiveStories(),
+      listUserCyDriveNodes(user.id),
+      getServerDiagnostics(user.id),
+    ]);
 
     return NextResponse.json({
+      authenticated: true,
       user,
-      authenticated: Boolean(session),
       chats,
       stories,
       cydriveNodes,
-      transactions,
       diagnostics,
     });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Bootstrap failed" },
+      { error: err instanceof Error ? err.message : "Database connection error" },
       { status: 500 }
     );
   }

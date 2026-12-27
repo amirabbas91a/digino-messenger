@@ -5,7 +5,6 @@ import {
   signSession,
 } from "@/lib/auth";
 import {
-  getActiveUser,
   loginUser,
   registerUser,
   updateUserProfile,
@@ -33,6 +32,7 @@ export async function POST(req: Request) {
     }
 
     if (body.action === "register") {
+      // Instant signup — NO SMS or Email verification code required
       const result = await registerUser(
         body.username || "",
         body.displayName || "",
@@ -40,7 +40,7 @@ export async function POST(req: Request) {
       );
       if (result.error || !result.user) {
         return NextResponse.json(
-          { error: result.error || "ثبت‌نام ناموفق بود" },
+          { error: result.error || "خطا در ساخت حساب" },
           { status: 400 }
         );
       }
@@ -86,8 +86,10 @@ export async function POST(req: Request) {
 
     if (body.action === "updateProfile") {
       const session = await getSessionFromCookies();
-      const active = await getActiveUser(session?.userId);
-      const updated = await updateUserProfile(active.id, (body.patch || {}) as never);
+      if (!session) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      const updated = await updateUserProfile(session.userId, (body.patch || {}) as never);
       return NextResponse.json({ user: updated });
     }
 

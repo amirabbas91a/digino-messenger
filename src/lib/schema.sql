@@ -1,100 +1,100 @@
--- Digino Messenger & CyDrive VFS PostgreSQL Schema
--- Compatible with Neon, Supabase, Vercel Postgres, and self-hosted PostgreSQL 15+
+-- Digino Production Multi-User PostgreSQL Schema (v2)
+-- Compatible with Neon, Supabase, Vercel Postgres, and self-hosted PostgreSQL 16
 
-CREATE TABLE IF NOT EXISTS digino_users (
+CREATE TABLE IF NOT EXISTS digino_v2_users (
   id TEXT PRIMARY KEY,
   username TEXT UNIQUE NOT NULL,
   display_name TEXT NOT NULL,
   password_hash TEXT NOT NULL,
-  bio TEXT DEFAULT '',
-  phone TEXT DEFAULT '',
-  avatar_color TEXT NOT NULL DEFAULT '#6C5CE7',
+  bio TEXT NOT NULL DEFAULT '',
+  avatar_color TEXT NOT NULL DEFAULT 'linear-gradient(135deg, #4B6BFF 0%, #7C3AED 100%)',
   avatar_initials TEXT NOT NULL DEFAULT 'DG',
   is_premium BOOLEAN NOT NULL DEFAULT TRUE,
   premium_emoji TEXT NOT NULL DEFAULT '✦',
-  profile_accent TEXT NOT NULL DEFAULT '#6C5CE7',
-  stars_balance INTEGER NOT NULL DEFAULT 2500,
   ghost_mode BOOLEAN NOT NULL DEFAULT FALSE,
   custom_app_icon TEXT NOT NULL DEFAULT 'obsidian',
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS digino_chats (
+CREATE TABLE IF NOT EXISTS digino_v2_chats (
   id TEXT PRIMARY KEY,
-  kind TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('saved', 'dm', 'group', 'channel', 'secret')),
   title TEXT NOT NULL,
-  handle TEXT NOT NULL,
-  description TEXT DEFAULT '',
-  avatar_color TEXT NOT NULL DEFAULT '#6C5CE7',
+  handle TEXT UNIQUE,
+  description TEXT NOT NULL DEFAULT '',
+  owner_id TEXT NOT NULL REFERENCES digino_v2_users(id) ON DELETE CASCADE,
+  avatar_color TEXT NOT NULL DEFAULT 'linear-gradient(135deg, #4B6BFF 0%, #7C3AED 100%)',
   avatar_initials TEXT NOT NULL DEFAULT 'DG',
-  verified BOOLEAN NOT NULL DEFAULT FALSE,
-  is_premium BOOLEAN NOT NULL DEFAULT FALSE,
-  premium_emoji TEXT DEFAULT '',
-  members_count INTEGER DEFAULT 2,
-  boost_level INTEGER DEFAULT 0,
-  boost_progress INTEGER DEFAULT 0,
-  pinned BOOLEAN NOT NULL DEFAULT FALSE,
-  muted BOOLEAN NOT NULL DEFAULT FALSE,
-  folder_ids JSONB NOT NULL DEFAULT '["all"]'::jsonb,
-  self_destruct_sec INTEGER DEFAULT 0,
-  e2ee_fingerprint TEXT DEFAULT '',
-  pinned_message_id TEXT DEFAULT '',
-  last_message_text TEXT DEFAULT '',
-  last_message_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  is_public BOOLEAN NOT NULL DEFAULT FALSE,
+  self_destruct_sec INTEGER NOT NULL DEFAULT 0,
+  e2ee_fingerprint TEXT NOT NULL DEFAULT '',
+  pinned_message_id TEXT NOT NULL DEFAULT '',
+  last_message_text TEXT NOT NULL DEFAULT '',
+  last_message_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS digino_messages (
+CREATE TABLE IF NOT EXISTS digino_v2_chat_members (
+  chat_id TEXT NOT NULL REFERENCES digino_v2_chats(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES digino_v2_users(id) ON DELETE CASCADE,
+  role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('owner', 'admin', 'member')),
+  pinned BOOLEAN NOT NULL DEFAULT FALSE,
+  muted BOOLEAN NOT NULL DEFAULT FALSE,
+  last_read_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (chat_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_digino_v2_members_user ON digino_v2_chat_members(user_id);
+
+CREATE TABLE IF NOT EXISTS digino_v2_messages (
   id TEXT PRIMARY KEY,
-  chat_id TEXT NOT NULL REFERENCES digino_chats(id) ON DELETE CASCADE,
-  sender_id TEXT NOT NULL,
-  sender_name TEXT NOT NULL,
-  sender_premium BOOLEAN DEFAULT FALSE,
-  sender_emoji TEXT DEFAULT '',
+  chat_id TEXT NOT NULL REFERENCES digino_v2_chats(id) ON DELETE CASCADE,
+  sender_id TEXT NOT NULL REFERENCES digino_v2_users(id) ON DELETE CASCADE,
   kind TEXT NOT NULL DEFAULT 'text',
   text TEXT NOT NULL DEFAULT '',
-  translated_text TEXT,
-  spoiler BOOLEAN DEFAULT FALSE,
-  silent BOOLEAN DEFAULT FALSE,
-  self_destruct_sec INTEGER DEFAULT 0,
+  spoiler BOOLEAN NOT NULL DEFAULT FALSE,
+  silent BOOLEAN NOT NULL DEFAULT FALSE,
+  self_destruct_sec INTEGER NOT NULL DEFAULT 0,
   reply_to_id TEXT,
   reply_preview JSONB,
   forwarded_from TEXT,
   reactions JSONB NOT NULL DEFAULT '[]'::jsonb,
   voice_duration_sec INTEGER,
-  voice_waveform JSONB,
-  voice_transcript TEXT,
+  voice_node_id TEXT,
   file_meta JSONB,
   poll JSONB,
-  gift JSONB,
-  views INTEGER DEFAULT 1,
-  edited BOOLEAN DEFAULT FALSE,
-  pinned BOOLEAN DEFAULT FALSE,
-  status TEXT NOT NULL DEFAULT 'read',
+  edited BOOLEAN NOT NULL DEFAULT FALSE,
+  pinned BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_digino_messages_chat_created
-  ON digino_messages(chat_id, created_at ASC);
+CREATE INDEX IF NOT EXISTS idx_digino_v2_messages_chat ON digino_v2_messages(chat_id, created_at ASC);
 
-CREATE TABLE IF NOT EXISTS digino_stories (
+CREATE TABLE IF NOT EXISTS digino_v2_typing (
+  chat_id TEXT NOT NULL REFERENCES digino_v2_chats(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES digino_v2_users(id) ON DELETE CASCADE,
+  display_name TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (chat_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS digino_v2_stories (
   id TEXT PRIMARY KEY,
-  author_id TEXT NOT NULL,
-  author_name TEXT NOT NULL,
-  author_handle TEXT NOT NULL,
-  author_color TEXT NOT NULL,
-  author_initials TEXT NOT NULL,
-  author_premium BOOLEAN DEFAULT TRUE,
+  author_id TEXT NOT NULL REFERENCES digino_v2_users(id) ON DELETE CASCADE,
   caption TEXT NOT NULL,
   gradient TEXT NOT NULL,
-  media_emoji TEXT DEFAULT '✦',
+  media_emoji TEXT NOT NULL DEFAULT '✦',
   views INTEGER NOT NULL DEFAULT 1,
   expires_hours INTEGER NOT NULL DEFAULT 24,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS digino_cydrive_nodes (
+CREATE TABLE IF NOT EXISTS digino_v2_cydrive_nodes (
   id TEXT PRIMARY KEY,
-  parent_id TEXT REFERENCES digino_cydrive_nodes(id) ON DELETE CASCADE,
+  owner_id TEXT NOT NULL REFERENCES digino_v2_users(id) ON DELETE CASCADE,
+  parent_id TEXT REFERENCES digino_v2_cydrive_nodes(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   is_folder BOOLEAN NOT NULL DEFAULT FALSE,
   mime_type TEXT NOT NULL DEFAULT 'application/octet-stream',
@@ -109,14 +109,4 @@ CREATE TABLE IF NOT EXISTS digino_cydrive_nodes (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_cydrive_parent ON digino_cydrive_nodes(parent_id);
-CREATE INDEX IF NOT EXISTS idx_cydrive_sha256 ON digino_cydrive_nodes(sha256);
-
-CREATE TABLE IF NOT EXISTS digino_star_transactions (
-  id TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL,
-  title TEXT NOT NULL,
-  amount INTEGER NOT NULL,
-  kind TEXT NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+CREATE INDEX IF NOT EXISTS idx_digino_v2_cydrive_owner ON digino_v2_cydrive_nodes(owner_id, parent_id);

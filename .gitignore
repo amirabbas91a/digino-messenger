@@ -7,5 +7,7 @@ out/
 .vercel/
 *.log
 .DS_Store
+digino-server/.env
 digino-server/data/
-digino-server/keys/private.pem
+digino-server/keys/
+digino-server/teamgram-server/
