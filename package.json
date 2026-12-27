@@ -1,0 +1,26 @@
+{
+  "name": "digino-messenger",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Digino — Next-generation luxury messenger with Digi Premium, Digi Stars, Digi Stories, CyDrive Unlimited Encrypted Cloud, and Custom MTProto Server Kit",
+  "scripts": {
+    "dev": "next dev --turbopack",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "lucide-react": "^0.511.0",
+    "next": "^15.3.2",
+    "pg": "^8.16.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/pg": "^8.11.14",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "typescript": "^5.8.3"
+  }
+}

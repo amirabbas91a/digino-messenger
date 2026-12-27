@@ -1,0 +1,24 @@
+{
+  "name": "Digino — دیجی‌نو",
+  "short_name": "Digino",
+  "description": "پیام‌رسان فوق‌مدرن و اختصاصی دیجی‌نو با Digi Premium، Digi Stars و فضای ابری نامحدود CyDrive",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#07070D",
+  "theme_color": "#0E0F1A",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/brand/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/brand/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

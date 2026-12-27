@@ -1,0 +1,28 @@
+{
+  "brand": "Digino",
+  "version": "1.0.0",
+  "primaryDomain": "digino.app",
+  "mtproto": {
+    "dcId": 2,
+    "host": "mtproto.digino.app",
+    "fallbackIp": "127.0.0.1",
+    "port": 443,
+    "testPort": 10443,
+    "protocol": "MTProto2",
+    "rsaPublicKeyFile": "./keys/server_public.pem"
+  },
+  "webApi": {
+    "baseUrl": "https://digino.app/api",
+    "cydriveBridgeEnabled": true,
+    "encryption": "AES-256-GCM"
+  },
+  "theme": {
+    "name": "Digino Obsidian Violet",
+    "void": "#07070D",
+    "surface": "#0E101C",
+    "elevated": "#151829",
+    "accentBlue": "#4B6BFF",
+    "accentViolet": "#7C3AED",
+    "textPrimary": "#F2F4FF"
+  }
+}
